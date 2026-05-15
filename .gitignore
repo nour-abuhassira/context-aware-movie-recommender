@@ -6,3 +6,4 @@ outputs/
 *.pyc
 .DS_Store
 data/
+anaconda_projects/
