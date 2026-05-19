@@ -154,41 +154,6 @@ def aggregate_tags(clean_tags_df: pd.DataFrame) -> pd.DataFrame:
 
     return movie_tag_text
 
-def build_movie_metadata(
-    movies: pd.DataFrame,
-    movie_tag_text: pd.DataFrame
-) -> pd.DataFrame:
-    """
-    Merge movie metadata with aggregated tag text.
-
-    Parameters
-    ----------
-    movies : pandas.DataFrame
-        Movie metadata containing movieId, title, and genres.
-    movie_tag_text : pandas.DataFrame
-        Aggregated tag text containing movieId and tag_text.
-
-    Returns
-    -------
-    pandas.DataFrame
-        Movie metadata table containing title, genres, and tag_text.
-    """
-    print("Building movie metadata...")
-
-    # Merge the movie table with the aggregated tag text
-    movie_metadata = movies.merge(
-        movie_tag_text,
-        on="movieId",
-        how="left"
-    )
-
-    # Movies without tags are kept and assigned an empty tag_text value
-    movie_metadata["tag_text"] = movie_metadata["tag_text"].fillna("")
-
-    print(f"Movie metadata shape: {movie_metadata.shape}")
-
-    return movie_metadata
-
 def filter_ratings(ratings: pd.DataFrame) -> pd.DataFrame:
     """
     Filter ratings to keep positive user-item interactions.
@@ -259,6 +224,89 @@ def encode_ids(ratings: pd.DataFrame) -> pd.DataFrame:
     print(f"Encoded movies: {ratings['movie_idx'].nunique():,}")
 
     return ratings
+
+def build_movie_metadata(
+    movies: pd.DataFrame,
+    movie_tag_text: pd.DataFrame,
+    encoded_ratings: pd.DataFrame
+) -> pd.DataFrame:
+    """
+    Merge movie metadata, aggregated tag text, encoded movie indices,
+    and construct item-level text representations.
+
+    Parameters
+    ----------
+    movies : pandas.DataFrame
+        Movie metadata containing movieId, title, and genres.
+    movie_tag_text : pandas.DataFrame
+        Aggregated tag text containing movieId and tag_text.
+    encoded_ratings : pandas.DataFrame
+        Encoded interaction data containing movieId and movie_idx.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Movie metadata table containing movieId, movie_idx, title,
+        genres, tag_text, and item_text.
+    """
+    print("Building movie metadata...")
+
+     # Extract unique movieId to movie_idx mapping from encoded interactions
+    movie_mapping = (
+        encoded_ratings[["movieId", "movie_idx"]]
+        .drop_duplicates()
+        .copy()
+    )
+
+    # Keep only movies that exist in the processed interaction data
+    movie_metadata = movies.merge(
+        movie_mapping,
+        on="movieId",
+        how="inner"
+    )
+
+    # Add cleaned aggregated tag text
+    movie_metadata = movie_metadata.merge(
+        movie_tag_text,
+        on="movieId",
+        how="left"
+    )
+    
+    # Replace missing tag text with empty string
+    movie_metadata["tag_text"] = movie_metadata["tag_text"].fillna("")
+
+    # Convert genres from "Action|Sci-Fi" to "Action Sci-Fi"
+    movie_metadata["genres_text"] = (
+        movie_metadata["genres"]
+        .fillna("")
+        .str.replace("|", " ", regex=False)
+    )
+
+    # Create the final text representation used later for embeddings
+    movie_metadata["item_text"] = (
+        movie_metadata["title"].fillna("") +
+        ". Genres: " +
+        movie_metadata["genres_text"] +
+        ". Tags: " +
+        movie_metadata["tag_text"] +
+        "."
+    )
+
+    # Keep final columns only
+    movie_metadata = movie_metadata[
+        ["movieId", "movie_idx", "title", "genres", "tag_text", "item_text"]
+    ]
+    
+    # Sort by movie_idx so row order matches embedding order later
+    movie_metadata = (
+        movie_metadata
+        .sort_values("movie_idx")
+        .reset_index(drop=True)
+    )
+
+    print(f"Movie metadata shape: {movie_metadata.shape}")
+
+    return movie_metadata
 
 def split_interactions(ratings: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
@@ -335,11 +383,12 @@ def main() -> None:
 
     clean_tags_df = clean_tags(tags)
     movie_tag_text = aggregate_tags(clean_tags_df)
-    movie_metadata = build_movie_metadata(movies, movie_tag_text)
 
     positive_ratings = filter_ratings(ratings)
     user_filtered_ratings = filter_users(positive_ratings)
     encoded_ratings = encode_ids(user_filtered_ratings)
+
+    movie_metadata = build_movie_metadata(movies, movie_tag_text, encoded_ratings)
 
     train, valid, test = split_interactions(encoded_ratings)
 
