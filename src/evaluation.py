@@ -13,6 +13,7 @@ with the same methodology.
 """
 
 import numpy as np
+from collections.abc import Callable
 
 def precision_at_k(recommended_items: np.ndarray, relevant_items: set, k: int) -> float:
     """
@@ -75,10 +76,33 @@ def ndcg_at_k(recommended_items: np.ndarray, relevant_items: set, k: int) -> flo
 
     return dcg / idcg
 
+
+def hit_rate_at_k(
+    recommended_items,
+    relevant_items,
+    k
+):
+    """
+    HitRate@K
+    """
+
+    recommended_at_k = (
+        recommended_items[:k]
+    )
+
+    return float(
+        len(
+            set(recommended_at_k)
+            &
+            relevant_items
+        ) > 0
+    )
+
+
 def evaluate_model(
     train_matrix,
     eval_matrix,
-    recommend_fn,
+    recommend_fn: Callable[[int, int], np.ndarray],
     k: int = 10,
     max_users: int | None = None
 ) -> dict:
@@ -108,6 +132,7 @@ def evaluate_model(
     precisions = []
     recalls = []
     ndcgs = []
+    hit_rates = []
 
     # Evaluate only users who have at least one relevant item
     users_to_evaluate = np.where(eval_matrix.getnnz(axis=1) > 0)[0]
@@ -135,12 +160,17 @@ def evaluate_model(
             ndcg_at_k(recommended_items, relevant_items, k)
         )
 
+        hit_rates.append(
+                hit_rate_at_k(recommended_items,relevant_items, k)
+            )
+
     results = {
         f"precision@{k}": float(np.mean(precisions)),
         f"recall@{k}": float(np.mean(recalls)),
         f"ndcg@{k}": float(np.mean(ndcgs)),
         "evaluated_users": int(len(users_to_evaluate)),
-    }
+        f"hitrate@{k}": float(np.mean(hit_rates)),
+        }
 
     return results
 
@@ -156,3 +186,5 @@ def print_evaluation_results(results: dict) -> None:
             print(f"{metric}: {value:.6f}")
         else:
             print(f"{metric}: {value}")
+
+    

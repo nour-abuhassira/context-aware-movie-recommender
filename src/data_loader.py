@@ -6,7 +6,7 @@ import os
 
 from scipy.sparse import load_npz
 
-import config
+from src import config
 
 
 def load_interaction_matrices():
