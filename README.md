@@ -78,7 +78,7 @@ Movie metadata and tags were also processed to construct textual movie represent
 
 A non-personalised baseline that ranks movies according to their popularity in the training data.
 
-### Neural Matrix Factorization
+### Matrix Factorization
 
 A collaborative filtering baseline using learnable user and movie embeddings. User–movie preference scores are calculated using the dot product between the corresponding embeddings.
 
