@@ -1,0 +1,10 @@
+# Streamlit application
+streamlit
+
+# Recommendation model
+torch
+sentence-transformers
+
+# Data processing
+numpy
+pandas

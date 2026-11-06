@@ -3,9 +3,24 @@
 __pycache__/
 .ipynb_checkpoints/
 models/
-outputs/
+# Ignore model outputs by default
+outputs/*
+
+# Include only production model assets
+!outputs/models/
+outputs/models/*
+!outputs/models/lightgcn_user_embeddings.pt
+!outputs/models/lightgcn_movie_embeddings.pt
+!outputs/models/attention_aligned_fusion_best_balance.pt
+
 *.pyc
 .DS_Store
-data/
+# Ignore all data files by default
+data/*
+
+# Include only the directories and metadata required for inference
+!data/processed/
+data/processed/
+!data/processed/movie_metadata.csv
 anaconda_projects/
 anaconda_projects/
